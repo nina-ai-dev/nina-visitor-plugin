@@ -7,6 +7,15 @@ await customElements.whenDefined("nina-whatsapp-card"); // nina-cards.js loaded:
 const { Base, api, stream } = window.Nina;
 const PLUGIN = "visitor-form";
 const call = (path, body) => api("/api/do", { action: "plugin_call", arg: JSON.stringify({ plugin: PLUGIN, path, body: body || {} }) });
+// ask: a call whose answer comes back on her stream as the plugin's event of kind (her panel's plugin_call answers
+// with her own state, never the plugin's body; visitor.go toCard)
+const waiting = {};
+const ask = (path, body, kind) => new Promise((done) => {
+  const end = (r) => { clearTimeout(t); if (waiting[kind] === end) delete waiting[kind]; done(r); };
+  const t = setTimeout(() => end({ error: "the visitor form did not answer" }), 90000);
+  waiting[kind] = end;
+  call(path, body).then((r) => { if (r?.error) end(r); }, (e) => end({ error: String(e) }));
+});
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const label = (n) => n.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const pad = (n) => String(n).padStart(2, "0");
@@ -52,13 +61,16 @@ class NinaVisitorCard extends Base {
     this.listening = true;
     stream().addEventListener("ev", (m) => {
       const e = JSON.parse(m.data);
-      if (e.ev === "plugin" && e.plugin === PLUGIN && e.event === "visitor_form") this.load(); // Nina brought it up
+      if (e.ev !== "plugin" || e.plugin !== PLUGIN) return;
+      if (e.event === "visitor_form") this.load(); // Nina brought it up
+      const { ev, plugin, event, t, ...answer } = e;
+      waiting[event]?.(answer);
     });
     this.load();
   }
   // its fields and the template, from the module; what the visitor told Nina filled in, what was typed kept
   async load() {
-    const r = await call("/ui/visitor").catch((e) => ({ error: String(e) }));
+    const r = await ask("/ui/visitor", {}, "visitor_state");
     const q = (x) => this.root.querySelector(x);
     if (r.error) { this.fail(r.error); q(".sign").disabled = true; return; }
     this.html = r.html || "";
@@ -123,7 +135,7 @@ class NinaVisitorCard extends Base {
     const q = (x) => this.root.querySelector(x);
     q(".sign").disabled = true;
     this.say("signing…");
-    const r = await call("/ui/visitor/sign", { fields: this.values(), signature: q("canvas").toDataURL("image/png") }).catch((e) => ({ error: String(e) }));
+    const r = await ask("/ui/visitor/sign", { fields: this.values(), signature: q("canvas").toDataURL("image/png") }, "visitor_signed");
     if (r.error || !r.done) { this.fail(r.error || "not signed"); q(".sign").disabled = false; return; } // the ink and the fields stay: Sign again
     q(".form").hidden = true; q(".done").hidden = false;
     this.later(DONE_CLEAR);

@@ -210,12 +210,43 @@ const visitorCfg = `{"visitor_template": "https://docs.google.com/document/d/1Ab
 
 func ui(t *testing.T, g *G, method, path, body string) map[string]any {
 	t.Helper()
+	f := g.H.(*fake)
+	n := len(f.told)
 	code, b := g.UI(method, path, []byte(body))
 	var m map[string]any
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatalf("%s %s: %d %s: %v", method, path, code, b, err)
 	}
-	return m
+	kind := map[string]string{"/ui/visitor": "visitor_state", "/ui/visitor/sign": "visitor_signed"}[path]
+	if kind == "" {
+		return m
+	}
+	// her panel answers the card with her own state: the card reads the answer from her stream (toCard)
+	for _, told := range f.told[n:] {
+		var e struct {
+			Kind string          `json:"kind"`
+			Data json.RawMessage `json:"data"`
+		}
+		if a, ok := strings.CutPrefix(told, "plugin_event "); ok && json.Unmarshal([]byte(a), &e) == nil && e.Kind == kind {
+			var d map[string]any
+			if err := json.Unmarshal(e.Data, &d); err != nil || fmt.Sprint(d) != fmt.Sprint(m) {
+				t.Fatalf("%s: the card told %s, answered %s (%v)", path, e.Data, b, err)
+			}
+			return d
+		}
+	}
+	t.Fatalf("%s: its card not told (%s): %q", path, kind, f.told[n:])
+	return nil
+}
+
+// task: her task's goal, the plugin_task told last
+func task(f *fake) string {
+	for k := len(f.told) - 1; k >= 0; k-- {
+		if strings.HasPrefix(f.told[k], "plugin_task ") {
+			return f.told[k]
+		}
+	}
+	return ""
 }
 
 func TestTheFormIsOffWithoutItsTemplate(t *testing.T) {
@@ -254,8 +285,8 @@ func TestTheCardSignsAndForgets(t *testing.T) {
 	}
 	m := ui(t, g, "POST", "/ui/visitor", "")
 	fs, _ := json.Marshal(m["fields"])
-	if m["on"] != true || string(fs) != `[{"name":"name","value":"Ada Example"},{"name":"organisation"}]` || m["html"] != template {
-		t.Fatalf("the card's fields, what she was told filled in: %s %v", fs, m)
+	if m["on"] != true || string(fs) != `[{"name":"name"},{"name":"organisation"}]` || m["html"] != template {
+		t.Fatalf("the card's fields, their names only (her event log keeps what the card is told): %s %v", fs, m)
 	}
 	m = ui(t, g, "POST", "/ui/visitor/sign", `{"fields": {"name": "`+visitorName0+`", "organisation": "`+visitorOrg+`"}, "signature": "`+pen+`"}`)
 	if m["done"] != true || d.docs != 1 {
@@ -272,19 +303,18 @@ func TestTheCardSignsAndForgets(t *testing.T) {
 	if d.patched != `fields=id&addParents=VIS&removeParents=ROOT {"name":"Visitor form 2026-12-16 15:52:07"}` || d.deleted != 1 {
 		t.Fatalf("the PDF into the visitors folder %q, the Doc deleted %d", d.patched, d.deleted)
 	}
-	task := f.told[len(f.told)-1]
+	task := task(f)
 	if !strings.HasPrefix(task, "plugin_task ") || !strings.Contains(task, "each of your groups") || !strings.Contains(task, `\"Visitor arrived at 15:52. Please be polite.\"`) {
 		t.Fatalf("her task to tell the staff group: %q", task)
 	}
-	fs, _ = json.Marshal(ui(t, g, "POST", "/ui/visitor", "")["fields"])
-	if strings.Contains(string(fs), visitorName0) {
-		t.Fatalf("the next visitor sees the last one's name: %s", fs)
-	}
-	// the next visitor: what she was told goes with Clear too
+	// what her screens are told goes to her event log: never a visitor's name, whatever she was given
 	g.Tool("visitor_form", []byte(`{"fields": {"name": "Bo Example"}}`))
 	ui(t, g, "POST", "/ui/visitor/clear", "")
-	if fs, _ = json.Marshal(ui(t, g, "POST", "/ui/visitor", "")["fields"]); strings.Contains(string(fs), "Bo Example") {
-		t.Fatalf("cleared, yet: %s", fs)
+	ui(t, g, "POST", "/ui/visitor", "")
+	for _, told := range f.told {
+		if strings.HasPrefix(told, "plugin_event ") && (strings.Contains(told, visitorName0) || strings.Contains(told, "Bo Example") || strings.Contains(told, visitorOrg)) {
+			t.Fatalf("a visitor's name in her event log: %.200s", told)
+		}
 	}
 	if m := ui(t, g, "POST", "/ui/visitors", ""); m["error"] == nil {
 		t.Fatalf("an unknown card call answered: %v", m)

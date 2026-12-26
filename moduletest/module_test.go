@@ -100,14 +100,18 @@ func TestTheFormInHerHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer p.Close(context.Background())
-	if s, err := p.Tool(context.Background(), []byte("visitor_form"), []byte(`{"fields": {"visitor_name": "Ada Example"}}`)); err != nil || !strings.Contains(string(s), "on her screen") {
+	if s, err := p.Tool(context.Background(), []byte("visitor_form"), []byte(`{}`)); err != nil || !strings.Contains(string(s), "on her screen") {
 		t.Fatalf("visitor_form: %s %v (log %s)", s, err, &log)
 	}
 	code, b, err := p.UI(context.Background(), []byte("POST"), []byte("/ui/visitor"), nil)
 	var m map[string]any
 	json.Unmarshal(b, &m)
-	if fs, _ := json.Marshal(m["fields"]); err != nil || code != 200 || string(fs) != `[{"name":"visitor_name","value":"Ada Example"}]` {
+	if fs, _ := json.Marshal(m["fields"]); err != nil || code != 200 || string(fs) != `[{"name":"visitor_name"}]` {
 		t.Fatalf("its card: %d %s %v", code, b, err)
+	}
+	// her panel answers a card with her own state: the card reads the plugin's answer from her stream
+	if e := told[len(told)-1]; !strings.HasPrefix(e, `plugin_event {"kind":"visitor_state","data":{"on":true,"fields":[{"name":"visitor_name"}]`) {
+		t.Fatalf("its card not told: %.200q", e)
 	}
 	pen := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
 	code, b, err = p.UI(context.Background(), []byte("POST"), []byte("/ui/visitor/sign"), []byte(`{"fields": {"visitor_name": "Ada Example"}, "signature": "`+pen+`"}`))
@@ -117,10 +121,13 @@ func TestTheFormInHerHost(t *testing.T) {
 	if !strings.Contains(strings.Join(d.seen, ","), "PATCH /files/PDF1,DELETE /files/DOC1") {
 		t.Errorf("Drive's calls: %v", d.seen)
 	}
-	if task := told[len(told)-1]; !strings.HasPrefix(task, "plugin_task ") || !strings.Contains(task, "Please be polite.") {
+	if e := told[len(told)-1]; e != `plugin_event {"kind":"visitor_signed","data":{"done":true}}` {
+		t.Errorf("its card not told it is signed: %q", e)
+	}
+	if task := told[len(told)-2]; !strings.HasPrefix(task, "plugin_task ") || !strings.Contains(task, "Please be polite.") {
 		t.Errorf("her groups not asked to be told: %q", told)
 	}
-	if strings.Contains(log.String(), "Ada Example") { // CONTROL: no visitor in her log
-		t.Errorf("the visitor in her log: %s", &log)
+	if strings.Contains(log.String(), "Ada Example") || strings.Contains(strings.Join(told, "\n"), "Ada Example") { // CONTROL: no visitor in her logs
+		t.Errorf("the visitor in her log: %s %q", &log, told)
 	}
 }

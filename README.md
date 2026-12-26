@@ -3,11 +3,12 @@
 The office's visitor form (GDPR) for Nina, as a plugin of its own.
 
 1. **Greeting.** When Nina greets a visitor at reception, she asks them to sign the visitor form and brings it up on
-   her screen (her tool `visitor_form`; the name the visitor told her may be filled in already).
+   her screen (her tool `visitor_form`).
 2. **Signing.** The visitor reads the office's notice, types their name and signs with a pen on the screen. Nina fills
    in the date.
 3. **Kept.** The signed form goes to her Google Drive as a PDF, in the folder **Visitors** (made at the first signing).
-   Nothing of the visitor is kept on the device or in her log.
+   Nothing of the visitor is kept on the device or in her logs: the card's answers reach it through her event log
+   (her panel streams a plugin's events), so they carry the form's field names and its text, never a value.
 4. **Told.** Each WhatsApp group the person chose on her WhatsApp card hears one line:
    *"Visitor arrived at HH:MM. Please be polite."*: never who.
 

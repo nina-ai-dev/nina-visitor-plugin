@@ -19,10 +19,10 @@ const (
 	pngData      = "data:image/png;base64,"
 )
 
-// visitor: the form's settings and the fields Nina was told, waiting for the card.
+// visitor: the form's settings. Nothing of a visitor: the card's answers go through her event log (toCard), so the
+// visitor types their name on the screen, never one she was told.
 type visitor struct {
 	template, folder string // the settings' Doc and folder ("": the Nina collection's "Visitor form", the folder "Visitors")
-	told             []byte // the tool's fields, as JSON, until the card signs or clears them
 	asked            int    // her quiet tasks asked (their ids)
 }
 
@@ -232,36 +232,41 @@ func FillForm(html string, fields map[string]string, signature string, at time.T
 // visitorName: the signed PDF's name in the office's folder: the time only, never the visitor's name.
 func visitorName(at time.Time) string { return "Visitor form " + at.Format("2006-01-02 15:04:05") }
 
-// visitorForm: the tool. Her screen brings the card up (web/cards.json's tools); fields the visitor already told
-// her wait for it.
-func (g *G) visitorForm(raw func(string) string) (string, error) {
+// visitorForm: the tool. Her screen brings the card up (web/cards.json's tools); the visitor fills it in there.
+func (g *G) visitorForm() (string, error) {
 	if _, err := g.visitorTemplateID(); err != nil {
 		return "", err
-	}
-	g.visitor.told = nil
-	if f := strings.TrimSpace(raw("fields")); strings.HasPrefix(f, "{") && len(f) <= 4<<10 {
-		g.visitor.told = []byte(f)
 	}
 	g.H.Tell("plugin_event", obj("kind", "visitor_form", "data=", "{}")) // an open card reads it again
 	return "the visitor form is on her screen: the visitor fills it in and signs it there", nil
 }
 
-// UI: its card's calls (nina_ui; her panel sends every one as a POST): /ui/visitor (its fields, those told, the
-// template; GET too), POST /ui/visitor/sign
-// ({fields: {name: value}, signature: a PNG data URL}), POST /ui/visitor/clear (the next visitor).
+// UI: its card's calls (nina_ui; her panel sends each as a POST, and its answer reaches the card as an event: toCard):
+// /ui/visitor (its fields' names and the template; GET too), /ui/visitor/sign ({fields: {name: value}, signature: a
+// PNG data URL}), /ui/visitor/clear (the next visitor).
 func (g *G) UI(method, path string, body []byte) (int, []byte) {
 	switch {
 	case (method == "GET" || method == "POST") && path == "/ui/visitor": // her panel's plugin_call is a POST
-		return g.visitorState()
+		return g.toCard("visitor_state", g.visitorState)
 	case method == "POST" && path == "/ui/visitor/sign":
-		return g.visitorSign(body)
+		return g.toCard("visitor_signed", func() (int, []byte) { return g.visitorSign(body) })
 	case method == "POST" && path == "/ui/visitor/clear":
-		g.visitor.told = nil
 		return 200, []byte(`{"cleared":true}`)
 	case method == "POST" && path == "/nina/answer":
 		return g.answered(body)
 	}
 	return 404, obj("error", "no such card call: "+method+" "+path)
+}
+
+// toCard answers a card's call and tells the same answer to her screens as a plugin event of kind: her panel's
+// plugin_call answers a card with her own state, never the plugin's body, so the card reads its answer from her
+// stream ({"ev": "plugin", "plugin": "visitor-form", "event": kind, ...the answer}).
+func (g *G) toCard(kind string, answer func() (int, []byte)) (int, []byte) {
+	code, b := answer()
+	if err := g.H.Tell("plugin_event", obj("kind", kind, "data=", string(b))); err != nil {
+		g.H.Log("visitor form: its card not told: " + err.Error())
+	}
+	return code, b
 }
 
 func (g *G) visitorTemplate() (string, []string, error) {
@@ -283,17 +288,12 @@ func (g *G) visitorState() (int, []byte) {
 		g.H.Log("visitor form: " + err.Error())
 		return 200, obj("error", err.Error())
 	}
-	told := doc{g.H, g.visitor.told}
 	b := []byte(`{"on":true,"fields":[`)
 	for k, n := range names {
 		if k > 0 {
 			b = append(b, ',')
 		}
-		v := ""
-		if len(g.visitor.told) > 0 {
-			v = told.s(n)
-		}
-		b = append(b, obj("name", n, "value", v)...)
+		b = append(b, obj("name", n)...)
 	}
 	b = append(b, `],"html":`...)
 	return 200, append(q(b, html), '}')
@@ -321,7 +321,6 @@ func (g *G) visitorSign(body []byte) (int, []byte) {
 		return 200, obj("error", "not kept: "+err.Error())
 	}
 	g.H.Log("visitor form: a signed form kept in her Drive")
-	g.visitor.told = nil
 	g.tellStaff()
 	return 200, []byte(`{"done":true}`)
 }

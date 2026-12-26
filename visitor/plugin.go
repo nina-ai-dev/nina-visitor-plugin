@@ -41,8 +41,7 @@ func (g *G) Tool(name string, args []byte) (string, error) {
 	if name != "visitor_form" {
 		return "", errors.New("no tool " + name)
 	}
-	a := doc{g.H, args}
-	s, err := g.visitorForm(a.s)
+	s, err := g.visitorForm()
 	if err != nil {
 		g.H.Log(name + ": " + err.Error())
 		return "", errors.New(name + ": " + err.Error())
