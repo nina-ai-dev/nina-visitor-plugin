@@ -5,9 +5,9 @@
 # folder "Nina": the office's own text, which the office manager writes and replaces.
 name: visitor-form
 kind: endpoints                 # no Metis domain of its own: a tool for her greeting, a card, her Drive
-category: services/office
+category: skills/office
 targets: [host, android]   # the devices it is deployed on (nina-live market/targets.go): computers and Android
-version: 0.1.0
+version: 0.1.1
 line: "Visitor form (GDPR): the visitor signs the office's notice on her screen; the signed PDF kept in her Google Drive; her groups told a visitor arrived"
 module:                         # a WASM module in Nina's own process, on her contract (nina-live wasmplug/ABI.md;
   wasm: nina-visitor.wasm       # cmd/nina-visitor, package visitor): Drive's REST through her http and http_relay
