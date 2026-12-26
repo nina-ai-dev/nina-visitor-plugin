@@ -226,7 +226,7 @@ func TestTheFormIsOffWithoutItsTemplate(t *testing.T) {
 		if _, err := g.Tool("visitor_form", []byte(`{}`)); err == nil || !strings.Contains(err.Error(), "the visitor form is off") {
 			t.Fatalf("%s: %v", cfg, err)
 		}
-		if m := ui(t, g, "GET", "/ui/visitor", ""); !strings.Contains(m["error"].(string), "off") {
+		if m := ui(t, g, "POST", "/ui/visitor", ""); !strings.Contains(m["error"].(string), "off") {
 			t.Fatalf("%s: the card: %v", cfg, m)
 		}
 		if d.docs != 0 {
@@ -237,7 +237,7 @@ func TestTheFormIsOffWithoutItsTemplate(t *testing.T) {
 
 func TestTheTemplateIsTheNinaCollectionsVisitorForm(t *testing.T) {
 	g, _, d := visitorSetup(t, `{}`)
-	m := ui(t, g, "GET", "/ui/visitor", "")
+	m := ui(t, g, "POST", "/ui/visitor", "")
 	if m["on"] != true || m["html"] != template {
 		t.Fatalf("the Doc \"Visitor form\" in her folder \"Nina\": %v (%q)", m, d.seen)
 	}
@@ -252,7 +252,7 @@ func TestTheCardSignsAndForgets(t *testing.T) {
 	if len(f.told) != 1 || !strings.Contains(f.told[0], `"kind":"visitor_form"`) {
 		t.Fatalf("an open card is told to read again: %q", f.told)
 	}
-	m := ui(t, g, "GET", "/ui/visitor", "")
+	m := ui(t, g, "POST", "/ui/visitor", "")
 	fs, _ := json.Marshal(m["fields"])
 	if m["on"] != true || string(fs) != `[{"name":"name","value":"Ada Example"},{"name":"organisation"}]` || m["html"] != template {
 		t.Fatalf("the card's fields, what she was told filled in: %s %v", fs, m)
@@ -276,14 +276,14 @@ func TestTheCardSignsAndForgets(t *testing.T) {
 	if !strings.HasPrefix(task, "plugin_task ") || !strings.Contains(task, "each of your groups") || !strings.Contains(task, `\"Visitor arrived at 15:52. Please be polite.\"`) {
 		t.Fatalf("her task to tell the staff group: %q", task)
 	}
-	fs, _ = json.Marshal(ui(t, g, "GET", "/ui/visitor", "")["fields"])
+	fs, _ = json.Marshal(ui(t, g, "POST", "/ui/visitor", "")["fields"])
 	if strings.Contains(string(fs), visitorName0) {
 		t.Fatalf("the next visitor sees the last one's name: %s", fs)
 	}
 	// the next visitor: what she was told goes with Clear too
 	g.Tool("visitor_form", []byte(`{"fields": {"name": "Bo Example"}}`))
 	ui(t, g, "POST", "/ui/visitor/clear", "")
-	if fs, _ = json.Marshal(ui(t, g, "GET", "/ui/visitor", "")["fields"]); strings.Contains(string(fs), "Bo Example") {
+	if fs, _ = json.Marshal(ui(t, g, "POST", "/ui/visitor", "")["fields"]); strings.Contains(string(fs), "Bo Example") {
 		t.Fatalf("cleared, yet: %s", fs)
 	}
 	if m := ui(t, g, "POST", "/ui/visitors", ""); m["error"] == nil {

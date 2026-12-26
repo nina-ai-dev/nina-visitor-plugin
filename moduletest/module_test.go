@@ -103,7 +103,7 @@ func TestTheFormInHerHost(t *testing.T) {
 	if s, err := p.Tool(context.Background(), []byte("visitor_form"), []byte(`{"fields": {"visitor_name": "Ada Example"}}`)); err != nil || !strings.Contains(string(s), "on her screen") {
 		t.Fatalf("visitor_form: %s %v (log %s)", s, err, &log)
 	}
-	code, b, err := p.UI(context.Background(), []byte("GET"), []byte("/ui/visitor"), nil)
+	code, b, err := p.UI(context.Background(), []byte("POST"), []byte("/ui/visitor"), nil)
 	var m map[string]any
 	json.Unmarshal(b, &m)
 	if fs, _ := json.Marshal(m["fields"]); err != nil || code != 200 || string(fs) != `[{"name":"visitor_name","value":"Ada Example"}]` {

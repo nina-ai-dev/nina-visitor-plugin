@@ -246,11 +246,12 @@ func (g *G) visitorForm(raw func(string) string) (string, error) {
 	return "the visitor form is on her screen: the visitor fills it in and signs it there", nil
 }
 
-// UI: its card's calls (nina_ui): GET /ui/visitor (its fields, those told, the template), POST /ui/visitor/sign
+// UI: its card's calls (nina_ui; her panel sends every one as a POST): /ui/visitor (its fields, those told, the
+// template; GET too), POST /ui/visitor/sign
 // ({fields: {name: value}, signature: a PNG data URL}), POST /ui/visitor/clear (the next visitor).
 func (g *G) UI(method, path string, body []byte) (int, []byte) {
 	switch {
-	case method == "GET" && path == "/ui/visitor":
+	case (method == "GET" || method == "POST") && path == "/ui/visitor": // her panel's plugin_call is a POST
 		return g.visitorState()
 	case method == "POST" && path == "/ui/visitor/sign":
 		return g.visitorSign(body)
