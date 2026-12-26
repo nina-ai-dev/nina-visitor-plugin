@@ -1,0 +1,26 @@
+{
+  "plugin": "visitor-form",
+  "title": "Visitor form",
+  "_doc": "The visitor form (nina-live docs/design/plugin-cards.md): its own module web/visitor-card.js, a page of her side page that visitor_form brings up; the card calls the plugin's module (plugin_call /ui/visitor…).",
+  "modules": [
+    "visitor-card.js"
+  ],
+  "home": [],
+  "pages": [
+    {
+      "path": "visitor",
+      "title": "Visitor form",
+      "icon": "mdi:draw-pen",
+      "cards": [
+        [
+          "nina-visitor-card",
+          {}
+        ]
+      ]
+    }
+  ],
+  "tools": {
+    "visitor_form": "visitor"
+  },
+  "settings": []
+}

@@ -1,0 +1,9 @@
+% nina-visitor-plugin in her ontology's terms (nina-live skills/nina/plugin-writing 4d): its port, checked by the
+% compiler against her classes; port.rows is generated from it by `metisc --rows` (nina-narratives ontology/ports.py
+% --write). Its one tool, visitor_form, brings the office's form up on her screen: a document she shows, no deed of
+% hers. The signing is the visitor's own, on the card; the PDF kept and her groups told follow from it.
+catalog visitor_port 1.
+include "ontology/port/terms.llp".
+
+type visitor_own < own {visitor_form}.
+reads(visitor_form, document).
