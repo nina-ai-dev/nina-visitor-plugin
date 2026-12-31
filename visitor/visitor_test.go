@@ -292,7 +292,7 @@ func TestTheCardSignsAndForgets(t *testing.T) {
 	if m["done"] != true || d.docs != 1 {
 		t.Fatalf("signed: %v, Docs made %d", m, d.docs)
 	}
-	if !strings.Contains(d.uploaded, `"name":"Visitor form 2026-12-16 15:52:07"`) || !strings.Contains(d.uploaded, "Name: "+visitorName0) || !strings.Contains(d.uploaded, `<img src="`+pen) {
+	if !strings.Contains(d.uploaded, `"name":"visitor_form_Ada_Example_2026-12-16"`) || !strings.Contains(d.uploaded, "Name: "+visitorName0) || !strings.Contains(d.uploaded, `<img src="`+pen) {
 		t.Fatalf("the Doc made from: %.300s", d.uploaded)
 	}
 	want := []string{"GET /files/1AbC_dEf-123456789/export", "GET /files/1AbC_dEf-123456789/export", "GET /files", "POST /files",
@@ -300,7 +300,7 @@ func TestTheCardSignsAndForgets(t *testing.T) {
 	if strings.Join(d.seen, ", ") != strings.Join(want, ", ") {
 		t.Fatalf("Drive's calls:\n got  %q\n want %q", d.seen, want)
 	}
-	if d.patched != `fields=id&addParents=VIS&removeParents=ROOT {"name":"Visitor form 2026-12-16 15:52:07"}` || d.deleted != 1 {
+	if d.patched != `fields=id&addParents=VIS&removeParents=ROOT {"name":"visitor_form_Ada_Example_2026-12-16"}` || d.deleted != 1 {
 		t.Fatalf("the PDF into the visitors folder %q, the Doc deleted %d", d.patched, d.deleted)
 	}
 	task := task(f)
@@ -409,5 +409,23 @@ func TestTheOfficesTemplate(t *testing.T) {
 	}
 	if strings.Contains(out, "{{") || strings.Count(out, `<img src="`) != 1 {
 		t.Fatalf("a placeholder left, or the pen twice")
+	}
+}
+
+func TestVisitorName(t *testing.T) {
+	at := time.Date(2026, 12, 31, 9, 5, 0, 0, time.UTC)
+	for _, c := range []struct {
+		f    map[string]string
+		want string
+	}{
+		{map[string]string{"name": "Ada Example"}, "visitor_form_Ada_Example_2026-12-31"},
+		{map[string]string{"visitor_name": "  Ioana-Maria  Pop ", "name": "x"}, "visitor_form_Ioana_Maria_Pop_2026-12-31"},
+		{map[string]string{"organisation": "Acme", "your_name": "Bo O'Neil"}, "visitor_form_Bo_O_Neil_2026-12-31"},
+		{map[string]string{"organisation": "Acme"}, "visitor_form_visitor_2026-12-31"},
+		{map[string]string{"name": "../../etc"}, "visitor_form_etc_2026-12-31"},
+	} {
+		if got := visitorName(c.f, at); got != c.want {
+			t.Errorf("visitorName(%v) = %q, want %q", c.f, got, c.want)
+		}
 	}
 }

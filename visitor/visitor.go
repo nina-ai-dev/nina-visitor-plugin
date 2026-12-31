@@ -8,8 +8,10 @@ package visitor
 
 import (
 	"errors"
+	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const (
@@ -229,8 +231,54 @@ func FillForm(html string, fields map[string]string, signature string, at time.T
 	return out, nil
 }
 
-// visitorName: the signed PDF's name in the office's folder: the time only, never the visitor's name.
-func visitorName(at time.Time) string { return "Visitor form " + at.Format("2006-01-02 15:04:05") }
+// visitorName: the signed PDF's name in the office's folder, as a back office files it (the user, 2026-12-31):
+// visitor_form_<the visitor's name>_<the date>, e.g. visitor_form_Ada_Example_2026-12-16. The name is the one the
+// visitor typed (the first field named visitor_name, name, full_name, or with "name" in it), in letters and digits
+// joined by "_"; none: "visitor". The file stays in her Drive; her log and her groups never get the name.
+func visitorName(fields map[string]string, at time.Time) string {
+	who := ""
+	for _, k := range []string{"visitor_name", "name", "full_name"} {
+		if v := strings.TrimSpace(fields[k]); v != "" {
+			who = v
+			break
+		}
+	}
+	if who == "" {
+		keys := make([]string, 0, len(fields))
+		for k := range fields {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			if v := strings.TrimSpace(fields[k]); v != "" && strings.Contains(strings.ToLower(k), "name") {
+				who = v
+				break
+			}
+		}
+	}
+	return "visitor_form_" + fileWord(who) + "_" + at.Format("2006-01-02")
+}
+
+// fileWord: a name as one word of a file name: its letters and digits (any script), each run of anything else one "_".
+func fileWord(s string) string {
+	var b strings.Builder
+	gap := false
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			if gap && b.Len() > 0 {
+				b.WriteByte('_')
+			}
+			b.WriteRune(r)
+			gap = false
+		} else {
+			gap = true
+		}
+	}
+	if b.Len() == 0 {
+		return "visitor"
+	}
+	return b.String()
+}
 
 // visitorForm: the tool. Her screen brings the card up (web/cards.json's tools); the visitor fills it in there.
 func (g *G) visitorForm() (string, error) {
@@ -316,7 +364,7 @@ func (g *G) visitorSign(body []byte) (int, []byte) {
 		g.H.Log("visitor form: " + err.Error()) // its words name a field, never its value
 		return 200, obj("error", err.Error())
 	}
-	if err := g.keepSigned(filled, visitorName(at)); err != nil {
+	if err := g.keepSigned(filled, visitorName(fields, at)); err != nil {
 		g.H.Log("visitor form: not kept: " + err.Error())
 		return 200, obj("error", "not kept: "+err.Error())
 	}
