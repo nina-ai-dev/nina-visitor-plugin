@@ -23,7 +23,9 @@ writes and replaces. Its placeholders:
 | `{{visit_date}}`, `{{date}}`, `{{time}}` | Nina |
 | `{{visitor_signature}}`, `{{signature}}` | the pen (else at the end) |
 
-Settings (both optional): `visitor_template` (another Doc's link) and `visitor_folder` (another folder she made).
+Settings, each with a default: `visitor_template` (`Visitor form`: a Doc's name, in her folder "Nina" first, then
+anywhere in her Drive; or a Doc's link) and `visitor_folder` (`Visitors`: her folder of that name, made at the first
+signing, since she writes only into folders she made; or the link of one she made).
 
 ## Needs
 
@@ -31,7 +33,7 @@ Settings (both optional): `visitor_template` (another Doc's link) and `visitor_f
   her sign-in, not another plugin's.
 - Her WhatsApp channel (the communication plugin) for the groups' message; without it the form is still kept.
 - The camera plugin for a visitor's photo: once a form is signed, her world is told the album a photo goes to (its
-  setting `photos_album`, default `visitors`) and how it is named (`visitor_form_<their name>_<date>`); she takes it
+  setting `photos_album`, default `Visitors`, the same name as the signed forms' folder) and how it is named (`visitor_form_<their name>_<date>`); she takes it
   with the camera's `camera_photo` only with the visitor's yes. This plugin calls no other; without the camera the
   line is only words.
 

@@ -17,16 +17,16 @@ type G struct {
 	H                        Host
 	DriveAPI, DriveUploadAPI string // Drive's REST ("": Google's; tests: a fake's)
 	visitor                  visitor
-	photos                   string // its setting: the album a visitor's photo goes to ("visitors"), by the camera plugin
+	photos                   string // its setting: the album a visitor's photo goes to ("Visitors"), by the camera plugin
 }
 
 // New is the plugin, its settings read (NINA_PLUGIN_CONFIG: visitor_template, visitor_folder; both optional).
 func New(h Host) *G {
-	g := &G{H: h, photos: "visitors"}
+	g := &G{H: h, photos: visitorsFolder} // the photos' album and the signed forms' folder: one name, "Visitors"
 	if c := h.Env("NINA_PLUGIN_CONFIG"); c != "" && c != "null" {
 		d := doc{h, []byte(c)}
-		g.visitor.template = templateID(d.s("visitor_template")) // a link that is no Doc's: the form stays off
-		g.visitor.folder = strings.TrimSpace(d.s("visitor_folder"))
+		g.visitor.template = strings.TrimSpace(d.s("visitor_template")) // a link, an id or a Doc's name
+		g.visitor.folder = strings.TrimSpace(d.s("visitor_folder"))     // a link, an id or a folder's name
 		if a := strings.Join(strings.Fields(d.s("photos_album")), " "); a != "" {
 			g.photos = a
 		}

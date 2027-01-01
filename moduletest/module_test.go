@@ -128,7 +128,7 @@ func TestTheFormInHerHost(t *testing.T) {
 	if !strings.Contains(all, "plugin_task ") || !strings.Contains(all, "Please be polite.") {
 		t.Errorf("her groups not asked to be told: %q", told)
 	}
-	if !strings.Contains(all, `observe {"key":"visitor.photo"`) || !strings.Contains(all, `the album \"visitors\"`) { // where a visitor's photo goes
+	if !strings.Contains(all, `observe {"key":"visitor.photo"`) || !strings.Contains(all, `the album \"Visitors\"`) { // where a visitor's photo goes
 		t.Errorf("the photos' album not told: %q", told)
 	}
 	if strings.Contains(log.String(), "Ada Example") || strings.Contains(strings.Join(told, "\n"), "Ada Example") { // CONTROL: no visitor in her logs

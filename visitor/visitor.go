@@ -24,17 +24,24 @@ const (
 // visitor: the form's settings. Nothing of a visitor: the card's answers go through her event log (toCard), so the
 // visitor types their name on the screen, never one she was told.
 type visitor struct {
-	template, folder string // the settings' Doc and folder ("": the Nina collection's "Visitor form", the folder "Visitors")
+	template, folder string // the settings' Doc and folder: a link, an id or a name ("": "Visitor form", "Visitors")
 	asked            int    // her quiet tasks asked (their ids)
 }
 
-// templateID: a Google Doc's id from its link (…/document/d/ID/…) or the id itself; "" when it is neither.
+// templateID: a Google Doc's (or folder's) id from its link (…/d/ID/…, …/folders/ID) or the id itself; "" when it is
+// neither. An id alone is told from a name by its length (Drive's ids are 28 to 44 letters): "Visitor_form_copy" is a
+// name.
 func templateID(s string) string {
 	s = strings.TrimSpace(s)
-	if _, rest, ok := strings.Cut(s, "/d/"); ok {
-		s, _, _ = strings.Cut(rest, "/")
+	link := false
+	for _, mark := range []string{"/d/", "/folders/"} {
+		if _, rest, ok := strings.Cut(s, mark); ok {
+			s, _, _ = strings.Cut(rest, "/")
+			s, _, _ = strings.Cut(s, "?")
+			link = true
+		}
 	}
-	if len(s) < 10 || len(s) > 128 {
+	if len(s) < 10 || len(s) > 128 || !link && len(s) < minID {
 		return ""
 	}
 	for k := 0; k < len(s); k++ {
@@ -42,6 +49,19 @@ func templateID(s string) string {
 		if !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || c == '-' || c == '_') {
 			return ""
 		}
+	}
+	return s
+}
+
+// minID: the shortest id alone taken as an id (not a name)
+const minID = 25
+
+// driveName: a setting that is a name in her Drive (a Doc's, a folder's), not a link or an id: "" when it is one of
+// those, or empty.
+func driveName(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if s == "" || templateID(s) != "" || strings.Contains(s, "://") {
+		return ""
 	}
 	return s
 }

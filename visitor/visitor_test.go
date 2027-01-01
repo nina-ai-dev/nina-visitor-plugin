@@ -99,10 +99,12 @@ func TestAMissingFieldIsSaidByItsName(t *testing.T) {
 func TestTemplateIDs(t *testing.T) {
 	for in, want := range map[string]string{
 		"https://docs.google.com/document/d/1AbC_dEf-123456789/edit?usp=sharing": "1AbC_dEf-123456789",
-		" 1AbC_dEf-123456789 ":                     "1AbC_dEf-123456789",
-		"https://example.com/document/d/x/edit":    "",
-		"1AbC dEf 123456789":                       "",
-		"https://docs.google.com/document/d/../..": "",
+		" 1AbC_dEf-123456789XYZ_abcdefgh ":                                       "1AbC_dEf-123456789XYZ_abcdefgh",
+		"Visitor_form_copy":                                                      "",
+		"https://drive.google.com/drive/folders/1AbC_dEf-1234?usp=x":             "1AbC_dEf-1234",
+		"https://example.com/document/d/x/edit":                                  "",
+		"1AbC dEf 123456789":                                                     "",
+		"https://docs.google.com/document/d/../..":                               "",
 	} {
 		if got := templateID(in); got != want {
 			t.Errorf("templateID(%q) = %q, want %q", in, got, want)
@@ -120,6 +122,14 @@ type drive struct {
 	fail              string // "pdf", "doc", "delete"
 	uploaded, patched string // the HTML sent as the Doc; the PDF's PATCH (query and body)
 	docs, deleted     int
+	folder            string // the folder's name she is to make ("": "Visitors")
+}
+
+func (d *drive) folderName() string {
+	if d.folder != "" {
+		return d.folder
+	}
+	return "Visitors"
 }
 
 func (d *drive) server() *httptest.Server {
@@ -142,6 +152,12 @@ func (d *drive) server() *httptest.Server {
 			}
 		case step == "GET /files" && strings.Contains(q.Get("q"), "name = 'Visitor form'") && strings.Contains(q.Get("q"), "'NINA' in parents"):
 			js(`{"files":[{"id":"TPL0123456"}]}`)
+		case step == "GET /files" && strings.Contains(q.Get("q"), "name = 'Visitor form (copy)'") && !strings.Contains(q.Get("q"), " in parents"):
+			js(`{"files":[{"id":"TPLCOPY123"}]}`) // the office's copy, outside her folder "Nina"
+		case step == "GET /files" && strings.Contains(q.Get("q"), "application/vnd.google-apps.document"):
+			js(`{"files":[]}`) // no Doc of that name
+		case step == "GET /files" && strings.Contains(q.Get("q"), "key='nina' and value='visitors'") && strings.Contains(q.Get("q"), "name = 'Guests'"):
+			js(`{"files":[]}`)
 		case step == "GET /files" && strings.Contains(q.Get("q"), "key='nina' and value='visitors'"):
 			if d.visitors {
 				js(`{"files":[{"id":"VIS"}]}`)
@@ -149,13 +165,13 @@ func (d *drive) server() *httptest.Server {
 				js(`{"files":[]}`)
 			}
 		case step == "POST /files":
-			if !strings.Contains(string(b), `"name":"Visitors"`) || !strings.Contains(string(b), `"nina":"visitors"`) {
+			if !strings.Contains(string(b), `"name":"`+d.folderName()+`"`) || !strings.Contains(string(b), `"nina":"visitors"`) {
 				d.t.Errorf("the visitors folder made as %s", b)
 			}
 			d.visitors = true
 			js(`{"id":"VIS"}`)
 		case r.Method == "GET" && strings.HasSuffix(r.URL.Path, "/export") && q.Get("mimeType") == "text/html":
-			if r.URL.Path != "/files/1AbC_dEf-123456789/export" && r.URL.Path != "/files/TPL0123456/export" {
+			if r.URL.Path != "/files/1AbC_dEf-123456789XYZ_abcdefgh/export" && r.URL.Path != "/files/TPL0123456/export" && r.URL.Path != "/files/TPLCOPY123/export" {
 				d.t.Errorf("exported %s", r.URL.Path)
 			}
 			io.WriteString(w, template)
@@ -206,7 +222,7 @@ func visitorSetup(t *testing.T, cfg string) (*G, *fake, *drive) {
 	return g, f, d
 }
 
-const visitorCfg = `{"visitor_template": "https://docs.google.com/document/d/1AbC_dEf-123456789/edit"}`
+const visitorCfg = `{"visitor_template": "https://docs.google.com/document/d/1AbC_dEf-123456789XYZ_abcdefgh/edit"}`
 
 func ui(t *testing.T, g *G, method, path, body string) map[string]any {
 	t.Helper()
@@ -274,6 +290,35 @@ func TestTheTemplateIsTheNinaCollectionsVisitorForm(t *testing.T) {
 	}
 }
 
+func TestTheSettingsNameTheFormAndTheFolder(t *testing.T) {
+	// the office's copy of the form, by its name, wherever it is in her Drive; the signed form into her folder of the
+	// setting's name, made at the first signing
+	g, _, d := visitorSetup(t, `{"visitor_template": "Visitor form (copy)", "visitor_folder": "Guests"}`)
+	d.folder = "Guests"
+	if m := ui(t, g, "POST", "/ui/visitor", ""); m["on"] != true || m["html"] != template {
+		t.Fatalf("the copy by its name: %v (%q)", m, d.seen)
+	}
+	if id, err := g.visitorsFolderID(); err != nil || id != "VIS" || !d.visitors {
+		t.Fatalf("the folder Guests: %q %v (%q)", id, err, d.seen)
+	}
+	// a name no Doc has: the form is off, in words
+	g, _, _ = visitorSetup(t, `{"visitor_template": "No such form"}`)
+	if _, err := g.visitorTemplateID(); err == nil || !strings.Contains(err.Error(), `no Google Doc "No such form"`) {
+		t.Fatalf("a name no Doc has: %v", err)
+	}
+	// the defaults the settings card shows are the ones used
+	g, _, d = visitorSetup(t, `{"visitor_template": "Visitor form", "visitor_folder": "Visitors"}`)
+	if m := ui(t, g, "POST", "/ui/visitor", ""); m["on"] != true {
+		t.Fatalf("the defaults set by hand: %v (%q)", m, d.seen)
+	}
+	if id, err := g.visitorsFolderID(); err != nil || id != "VIS" {
+		t.Fatalf("the folder Visitors: %q %v", id, err)
+	}
+	if g.photos != "Visitors" {
+		t.Fatalf("the photos' album by default: %q", g.photos)
+	}
+}
+
 func TestTheCardSignsAndForgets(t *testing.T) {
 	g, f, d := visitorSetup(t, visitorCfg)
 	s, err := g.Tool("visitor_form", []byte(`{"fields": {"name": "`+visitorName0+`"}}`))
@@ -295,7 +340,7 @@ func TestTheCardSignsAndForgets(t *testing.T) {
 	if !strings.Contains(d.uploaded, `"name":"visitor_form_Ada_Example_2026-12-16"`) || !strings.Contains(d.uploaded, "Name: "+visitorName0) || !strings.Contains(d.uploaded, `<img src="`+pen) {
 		t.Fatalf("the Doc made from: %.300s", d.uploaded)
 	}
-	want := []string{"GET /files/1AbC_dEf-123456789/export", "GET /files/1AbC_dEf-123456789/export", "GET /files", "POST /files",
+	want := []string{"GET /files/1AbC_dEf-123456789XYZ_abcdefgh/export", "GET /files/1AbC_dEf-123456789XYZ_abcdefgh/export", "GET /files", "POST /files",
 		"POST /upload/files", "GET /files/DOC1/export", "POST /upload/files", "PATCH /files/PDF1", "DELETE /files/DOC1"}
 	if strings.Join(d.seen, ", ") != strings.Join(want, ", ") {
 		t.Fatalf("Drive's calls:\n got  %q\n want %q", d.seen, want)
@@ -307,8 +352,8 @@ func TestTheCardSignsAndForgets(t *testing.T) {
 	if !strings.HasPrefix(task, "plugin_task ") || !strings.Contains(task, "each of your groups") || !strings.Contains(task, `\"Visitor arrived at 15:52. Please be polite.\"`) {
 		t.Fatalf("her task to tell the staff group: %q", task)
 	}
-	// where the visitor's photo goes, told to her world: the setting's album ("visitors" by default), no name
-	if told := strings.Join(f.told, "\n"); !strings.Contains(told, `observe {"key":"visitor.photo","line":"A visitor signed the visitor form. If you take their photo (camera_photo, only with their yes), it goes to the album \"visitors\", named as their form: visitor_form_<their name>_2026-12-16"}`) {
+	// where the visitor's photo goes, told to her world: the setting's album ("Visitors" by default), no name
+	if told := strings.Join(f.told, "\n"); !strings.Contains(told, `observe {"key":"visitor.photo","line":"A visitor signed the visitor form. If you take their photo (camera_photo, only with their yes), it goes to the album \"Visitors\", named as their form: visitor_form_<their name>_2026-12-16"}`) {
 		t.Fatalf("the photo album not told: %s", told)
 	}
 	// what her screens are told goes to her event log: never a visitor's name, whatever she was given

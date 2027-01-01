@@ -95,24 +95,36 @@ func (g *G) driveUpload() string {
 // quoteQ: a value inside a Drive query's single quotes.
 func quoteQ(s string) string { return strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(s) }
 
-// visitorTemplateID: the template's id: the setting's, else the Doc "Visitor form" in her folder "Nina".
+// visitorTemplateID: the template's id: the setting's link or id; else the Doc of the setting's name ("Visitor form"
+// when none), in her folder "Nina" first, then anywhere in her Drive (drive.readonly: a copy the office made).
 func (g *G) visitorTemplateID() (string, error) {
-	if g.visitor.template != "" {
-		return g.visitor.template, nil
+	if id := templateID(g.visitor.template); id != "" {
+		return id, nil
 	}
+	name := driveName(g.visitor.template)
+	switch {
+	case name == "" && strings.TrimSpace(g.visitor.template) != "":
+		return "", errors.New(`the visitor form is off: its template "` + g.visitor.template + `" is no Google Doc's link or name`)
+	case name == "":
+		name = templateName
+	}
+	doc := "name = '" + quoteQ(name) + "' and mimeType = '" + docMime + "' and trashed = false"
 	nina, err := g.findOne("the Nina folder", "name = '"+ninaFolder+"' and mimeType = '"+folderMime+"' and trashed = false")
 	if err != nil {
 		return "", err
 	}
-	if nina == "" {
-		return "", errors.New(`the visitor form is off: no folder "` + ninaFolder + `" in her Google Drive with the Doc "` + templateName + `" in it (or its link in the Google plugin's settings)`)
+	if nina != "" {
+		id, err := g.findOne("the visitor form's template", doc+" and '"+quoteQ(nina)+"' in parents")
+		if err != nil || id != "" {
+			return id, err
+		}
 	}
-	id, err := g.findOne("the visitor form's template", "name = '"+templateName+"' and mimeType = '"+docMime+"' and '"+quoteQ(nina)+"' in parents and trashed = false")
+	id, err := g.findOne("the visitor form's template", doc)
 	if err != nil {
 		return "", err
 	}
 	if id == "" {
-		return "", errors.New(`the visitor form is off: no Google Doc "` + templateName + `" in her folder "` + ninaFolder + `"`)
+		return "", errors.New(`the visitor form is off: no Google Doc "` + name + `" in her Google Drive (her folder "` + ninaFolder + `" or elsewhere)`)
 	}
 	return id, nil
 }
@@ -129,24 +141,34 @@ func (g *G) exportTemplate(id string) (string, error) {
 	return string(b), nil
 }
 
-// visitorsFolderID: where the signed forms go: the setting's, else her folder marked visitors, made when missing.
+// visitorsFolderID: where the signed forms go: the setting's link or id; else her folder of the setting's name
+// ("Visitors" when none) that she made (marked visitors: drive.file writes only into what she made), made when
+// missing. With no setting, her marked folder whatever it was renamed to.
 func (g *G) visitorsFolderID() (string, error) {
 	if f := templateID(g.visitor.folder); f != "" {
 		return f, nil
 	}
-	id, err := g.findOne("the visitors folder", "appProperties has { key='nina' and value='"+visitorsMark+"' } and mimeType = '"+folderMime+"' and trashed = false")
+	name := driveName(g.visitor.folder)
+	mine := "appProperties has { key='nina' and value='" + visitorsMark + "' } and mimeType = '" + folderMime + "' and trashed = false"
+	q := mine
+	if name != "" {
+		q = "name = '" + quoteQ(name) + "' and " + mine
+	} else {
+		name = visitorsFolder
+	}
+	id, err := g.findOne("the visitors folder", q)
 	if err != nil || id != "" {
 		return id, err
 	}
 	d, err := g.driveJSON("the visitors folder", "POST", g.driveAPI()+"/files?fields=id", "application/json",
-		obj("name", visitorsFolder, "mimeType", folderMime, "appProperties=", string(obj("nina", visitorsMark))))
+		obj("name", name, "mimeType", folderMime, "appProperties=", string(obj("nina", visitorsMark))))
 	if err != nil {
 		return "", err
 	}
 	if d.s("id") == "" {
 		return "", errors.New("google: the visitors folder: made, but Drive gave no id")
 	}
-	g.H.Log(`visitor form: made her folder "` + visitorsFolder + `" in her Google Drive`)
+	g.H.Log(`visitor form: made her folder "` + name + `" in her Google Drive`)
 	return d.s("id"), nil
 }
 
