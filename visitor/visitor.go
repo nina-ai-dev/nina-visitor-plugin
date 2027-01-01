@@ -370,5 +370,18 @@ func (g *G) visitorSign(body []byte) (int, []byte) {
 	}
 	g.H.Log("visitor form: a signed form kept in her Drive")
 	g.tellStaff()
+	g.photoAlbum(at)
 	return 200, []byte(`{"done":true}`)
+}
+
+// photoAlbum: where a visitor's photo goes, told to her world once a form is signed (the user, 2027-01-01: the visitor
+// form depends on the camera plugin and has its own setting for where photos go; no coupling beyond that). The camera
+// plugin takes it (camera_photo, the album named), when she has it and the visitor says yes; this plugin calls no
+// other. The line names no visitor: their name is in her talk with them, never in her world from here.
+func (g *G) photoAlbum(at time.Time) {
+	line := "A visitor signed the visitor form. If you take their photo (camera_photo, only with their yes), it goes to the album \"" +
+		g.photos + "\", named as their form: visitor_form_<their name>_" + at.Format("2006-01-02")
+	if err := g.H.Tell("observe", obj("key", "visitor.photo", "line", line)); err != nil {
+		g.H.Log("visitor form: its photo album not told: " + err.Error())
+	}
 }

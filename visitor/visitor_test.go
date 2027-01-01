@@ -307,12 +307,16 @@ func TestTheCardSignsAndForgets(t *testing.T) {
 	if !strings.HasPrefix(task, "plugin_task ") || !strings.Contains(task, "each of your groups") || !strings.Contains(task, `\"Visitor arrived at 15:52. Please be polite.\"`) {
 		t.Fatalf("her task to tell the staff group: %q", task)
 	}
+	// where the visitor's photo goes, told to her world: the setting's album ("visitors" by default), no name
+	if told := strings.Join(f.told, "\n"); !strings.Contains(told, `observe {"key":"visitor.photo","line":"A visitor signed the visitor form. If you take their photo (camera_photo, only with their yes), it goes to the album \"visitors\", named as their form: visitor_form_<their name>_2026-12-16"}`) {
+		t.Fatalf("the photo album not told: %s", told)
+	}
 	// what her screens are told goes to her event log: never a visitor's name, whatever she was given
 	g.Tool("visitor_form", []byte(`{"fields": {"name": "Bo Example"}}`))
 	ui(t, g, "POST", "/ui/visitor/clear", "")
 	ui(t, g, "POST", "/ui/visitor", "")
 	for _, told := range f.told {
-		if strings.HasPrefix(told, "plugin_event ") && (strings.Contains(told, visitorName0) || strings.Contains(told, "Bo Example") || strings.Contains(told, visitorOrg)) {
+		if (strings.HasPrefix(told, "plugin_event ") || strings.HasPrefix(told, "observe ")) && (strings.Contains(told, visitorName0) || strings.Contains(told, "Bo Example") || strings.Contains(told, visitorOrg)) {
 			t.Fatalf("a visitor's name in her event log: %.200s", told)
 		}
 	}

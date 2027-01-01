@@ -30,6 +30,10 @@ Settings (both optional): `visitor_template` (another Doc's link) and `visitor_f
 - Nina with the token facility and her Google sign-in (Drive's `drive.file` and `drive.readonly`): the plugin uses
   her sign-in, not another plugin's.
 - Her WhatsApp channel (the communication plugin) for the groups' message; without it the form is still kept.
+- The camera plugin for a visitor's photo: once a form is signed, her world is told the album a photo goes to (its
+  setting `photos_album`, default `visitors`) and how it is named (`visitor_form_<their name>_<date>`); she takes it
+  with the camera's `camera_photo` only with the visitor's yes. This plugin calls no other; without the camera the
+  line is only words.
 
 ## Build and test
 

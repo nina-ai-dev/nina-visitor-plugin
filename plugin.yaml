@@ -7,7 +7,7 @@ name: visitor-form
 kind: endpoints                 # no Metis domain of its own: a tool for her greeting, a card, her Drive
 category: skills/office
 targets: [host, android]   # the devices it is deployed on (nina-live market/targets.go): computers and Android
-version: 0.1.4
+version: 0.1.5
 line: "Visitor form (GDPR): the visitor signs the office's notice on her screen; the signed PDF kept in her Google Drive; her groups told a visitor arrived"
 module:                         # a WASM module in Nina's own process, on her contract (nina-live wasmplug/ABI.md;
   wasm: nina-visitor.wasm       # cmd/nina-visitor, package visitor): Drive's REST through her http and http_relay
@@ -17,7 +17,8 @@ module:                         # a WASM module in Nina's own process, on her co
     - name: visitor_form
       description: "When you greet a visitor at reception (someone come to the office, not one of the people who live or work here), ask them to sign the visitor form, and bring it up on her screen with this: the office's privacy notice (GDPR), which the visitor reads, fills in and signs with a pen there; it is kept as a PDF in her Drive and her groups are told a visitor arrived. They type their name there themselves. Signing is the visitor's own, on the screen: never yours."
       input_schema: {"type": "object"}
-config:                         # her Settings' card for this plugin (strings; NINA_PLUGIN_CONFIG); both optional
+config:                         # her Settings' card for this plugin (strings; NINA_PLUGIN_CONFIG); all optional
   - {key: visitor_template, label: "The form's template", kind: text, help: "empty: the Google Doc \"Visitor form\" in her Drive's folder \"Nina\"; or a Doc's link. Each {{visitor_name}} or other {{word}} is a field the visitor fills in; {{visit_date}}, {{date}} and {{time}} are hers; the pen goes at {{visitor_signature}} or {{signature}} (else at its end)"}
   - {key: visitor_folder, label: "Signed forms go to", kind: text, help: "empty: her Drive's folder \"Visitors\", which she makes at the first signing; or the id of a folder she made. Drive keeps them under the office's own rules"}
+  - {key: photos_album, label: "Visitors' photos go to", kind: text, default: "visitors", help: "the album a visitor's photo goes to, when the camera plugin is installed and the visitor says yes: her album of this name on the device, and in Google Photos when uploaded from the camera card"}
 web: web/cards.json             # its card: the form on her side page (nina-live docs/design/plugin-cards.md)
