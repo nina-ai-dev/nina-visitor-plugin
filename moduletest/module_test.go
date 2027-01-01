@@ -124,8 +124,12 @@ func TestTheFormInHerHost(t *testing.T) {
 	if e := told[len(told)-1]; e != `plugin_event {"kind":"visitor_signed","data":{"done":true}}` {
 		t.Errorf("its card not told it is signed: %q", e)
 	}
-	if task := told[len(told)-2]; !strings.HasPrefix(task, "plugin_task ") || !strings.Contains(task, "Please be polite.") {
+	all := strings.Join(told, "\n")
+	if !strings.Contains(all, "plugin_task ") || !strings.Contains(all, "Please be polite.") {
 		t.Errorf("her groups not asked to be told: %q", told)
+	}
+	if !strings.Contains(all, `observe {"key":"visitor.photo"`) || !strings.Contains(all, `the album \"visitors\"`) { // where a visitor's photo goes
+		t.Errorf("the photos' album not told: %q", told)
 	}
 	if strings.Contains(log.String(), "Ada Example") || strings.Contains(strings.Join(told, "\n"), "Ada Example") { // CONTROL: no visitor in her logs
 		t.Errorf("the visitor in her log: %s %q", &log, told)
